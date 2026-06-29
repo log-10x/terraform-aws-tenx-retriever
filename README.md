@@ -1,6 +1,6 @@
 # terraform-aws-tenx-retriever
 
-Terraform module that deploys the Log10x retriever application to Kubernetes with complete AWS integration.
+Terraform module that deploys the [Log10x](https://www.log10x.com/?utm_source=github&utm_medium=readme&utm_campaign=terraform-aws-tenx-retriever&utm_content=hero) retriever application to Kubernetes with complete AWS integration.
 
 ## Overview
 
