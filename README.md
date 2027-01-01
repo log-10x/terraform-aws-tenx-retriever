@@ -38,6 +38,10 @@ data "aws_eks_cluster_auth" "main" {
   name = "my-eks-cluster"
 }
 
+data "aws_iam_openid_connect_provider" "eks" {
+  url = data.aws_eks_cluster.main.identity[0].oidc[0].issuer
+}
+
 provider "kubernetes" {
   host                   = data.aws_eks_cluster.main.endpoint
   cluster_ca_certificate = base64decode(data.aws_eks_cluster.main.certificate_authority[0].data)
@@ -61,7 +65,7 @@ module "tenx_retriever" {
   tenx_api_key = var.tenx_api_key
 
   # Required: OIDC provider info for IRSA
-  oidc_provider_arn = data.aws_eks_cluster.main.identity[0].oidc[0].issuer
+  oidc_provider_arn = data.aws_iam_openid_connect_provider.eks.arn
   oidc_provider     = replace(data.aws_eks_cluster.main.identity[0].oidc[0].issuer, "https://", "")
 
   # Optional: Resource naming prefix (recommended: use cluster name)
@@ -76,13 +80,17 @@ This creates the SQS queues and S3 buckets and deploys the Retriever to the `def
 ### Production Usage with Custom Configuration
 
 ```hcl
+data "aws_iam_openid_connect_provider" "eks" {
+  url = data.aws_eks_cluster.main.identity[0].oidc[0].issuer
+}
+
 module "tenx_retriever" {
   source  = "log-10x/tenx-retriever/aws"
   version = "~> 0.9"
 
   # Required
   tenx_api_key      = var.tenx_api_key
-  oidc_provider_arn = data.aws_eks_cluster.main.identity[0].oidc[0].issuer
+  oidc_provider_arn = data.aws_iam_openid_connect_provider.eks.arn
   oidc_provider     = replace(data.aws_eks_cluster.main.identity[0].oidc[0].issuer, "https://", "")
 
   # Resource naming
@@ -156,24 +164,30 @@ This module sets up IRSA, which provides secure, credential-free AWS access to K
 The module creates an IAM role with least-privilege permissions based on actual application requirements:
 
 **S3 Input Bucket (Read-Only)**:
-- `s3:GetObject` - Read source log files
+- `s3:GetObject`
+- `s3:GetObjectTagging`
+- `s3:GetObjectAcl`
 
 **S3 Index Bucket (Full Access)**:
-- `s3:ListBucket` - List index files
-- `s3:GetObject` - Read existing index files
-- `s3:PutObject` - Write new index files
-- `s3:DeleteObject` - Remove obsolete index files
+- `s3:ListBucket`
+- `s3:GetObject`
+- `s3:GetObjectTagging`
+- `s3:GetObjectAcl`
+- `s3:PutObject`
+- `s3:PutObjectTagging`
+- `s3:PutObjectAcl`
+- `s3:DeleteObject`
 
 **SQS Queues (All Four Queues)**:
-- `sqs:ReceiveMessage` - Poll for messages
-- `sqs:DeleteMessage` - Remove processed messages
-- `sqs:SendMessage` - Send messages (for pipeline invocation)
-- `sqs:GetQueueAttributes` - Get queue metadata
+- `sqs:ReceiveMessage`
+- `sqs:DeleteMessage`
+- `sqs:SendMessage`
+- `sqs:GetQueueAttributes`
 
 **CloudWatch Logs (Conditional - only when `tenx_retriever_query_log_group_name` is set)**:
-- `logs:CreateLogStream` - Create log streams for each query/worker
-- `logs:PutLogEvents` - Write query progress and diagnostic events
-- `logs:DescribeLogStreams` - List existing log streams
+- `logs:CreateLogStream`
+- `logs:PutLogEvents`
+- `logs:DescribeLogStreams`
 
 ## Input Variables
 

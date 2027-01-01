@@ -5,7 +5,7 @@ locals {
     var.tags,
     {
       terraform-module         = "tenx-retriever"
-      terraform-module-version = "v1.0.1"
+      terraform-module-version = "v1.0.2"
       managed-by               = "terraform"
     }
   )
