@@ -12,9 +12,9 @@ It creates the SQS queues, the S3 buckets, an IAM role for the pods and the Helm
    - For EKS: OIDC provider configured (standard for EKS clusters)
 
 2. **Terraform Providers Configured** in your parent module:
-   - AWS provider >= 5.0
-   - Kubernetes provider >= 2.20 (configured to connect to your cluster)
-   - Helm provider >= 2.9 (configured to connect to your cluster)
+   - AWS provider >= 6.3.0
+   - Kubernetes provider >= 3.0 (configured to connect to your cluster)
+   - Helm provider >= 3.0 (configured to connect to your cluster)
 
 3. **Terraform** version 1.0 or higher
 
@@ -45,7 +45,7 @@ provider "kubernetes" {
 }
 
 provider "helm" {
-  kubernetes {
+  kubernetes = {
     host                   = data.aws_eks_cluster.main.endpoint
     cluster_ca_certificate = base64decode(data.aws_eks_cluster.main.certificate_authority[0].data)
     token                  = data.aws_eks_cluster_auth.main.token
@@ -144,7 +144,12 @@ Parent Terraform Module
 
 ## IRSA (IAM Roles for Service Accounts)
 
-This module sets up IRSA, which provides secure, credential-free AWS access to Kubernetes pods.
+This module sets up IRSA, which provides secure, credential-free AWS access to Kubernetes pods:
+
+1. **OIDC Provider**: Uses the OIDC provider information you provide from your EKS cluster
+2. **IAM Role Creation**: Creates an IAM role with a trust policy that allows the Kubernetes service account to assume it
+3. **Service Account Annotation**: Annotates the Kubernetes service account with the IAM role ARN
+4. **Automatic Credential Injection**: EKS automatically injects temporary AWS credentials into pods using this service account
 
 ### IAM Permissions
 
@@ -220,22 +225,12 @@ The module creates an IAM role with least-privilege permissions based on actual 
 | Name | Description | Type | Default |
 |------|-------------|------|---------|
 | `helm_release_name` | Helm release name | `string` | `"tenx-retriever"` |
-| `helm_chart_version` | Version of the retriever-10x Helm chart | `string` | `"1.0.12"` |
+| `helm_chart_version` | Version of the retriever-10x Helm chart | `string` | `"1.0.9"` |
 | `helm_values_file` | Path to custom Helm values YAML file | `string` | `""` |
-| `helm_values` | Additional Helm values as a map | `any` | `{}` |
 
 ### Application Configuration
 
-| Name | Description | Type | Default |
-|------|-------------|------|---------|
-| `replica_count` | Number of replicas (when autoscaling disabled) | `number` | `1` |
-| `enable_autoscaling` | Enable horizontal pod autoscaling | `bool` | `false` |
-| `autoscaling_min_replicas` | Minimum replicas for autoscaling | `number` | `1` |
-| `autoscaling_max_replicas` | Maximum replicas for autoscaling | `number` | `5` |
-| `autoscaling_target_cpu_percentage` | Target CPU utilization for autoscaling | `number` | `80` |
-| `max_parallel_requests` | Max parallel pipeline executions per pod | `number` | `10` |
-| `max_queued_requests` | Max queued pipeline requests per pod | `number` | `1000` |
-| `readiness_threshold_percent` | Readiness threshold percentage (0-100) | `number` | `90` |
+Set replicas, autoscaling and request limits per cluster in the file passed as `helm_values_file`. See the [chart settings](https://github.com/log-10x/helm-charts/tree/main/charts/retriever).
 
 ### IAM Configuration
 
