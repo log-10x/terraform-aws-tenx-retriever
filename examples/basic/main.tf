@@ -7,6 +7,10 @@ data "aws_eks_cluster_auth" "target" {
   name = var.eks_cluster_name
 }
 
+data "aws_iam_openid_connect_provider" "eks" {
+  url = data.aws_eks_cluster.target.identity[0].oidc[0].issuer
+}
+
 data "aws_region" "current" {}
 
 # Kubernetes provider configuration
@@ -42,7 +46,7 @@ module "tenx_retriever" {
   tenx_api_key = var.tenx_api_key
 
   # Required: OIDC provider info for IRSA
-  oidc_provider_arn = data.aws_eks_cluster.target.identity[0].oidc[0].issuer
+  oidc_provider_arn = data.aws_iam_openid_connect_provider.eks.arn
   oidc_provider     = replace(data.aws_eks_cluster.target.identity[0].oidc[0].issuer, "https://", "")
 
   # Optional: Resource naming prefix
