@@ -2,17 +2,6 @@
 
 # Production configuration with separate clusters for each role
 
-# GitHub integration (optional)
-# Uncomment to enable fetching config and symbols from GitHub
-# github:
-#   config:
-#     repo: "your-org/tenx-config"
-#     branch: "main"
-#   symbols:
-#     repo: "your-org/tenx-symbols"
-#     branch: "main"
-#     path: "compiled/symbols"
-
 clusters:
   # Indexer cluster - resource-intensive workload
   - name: indexer
@@ -72,7 +61,7 @@ clusters:
   
   # Pipeline worker cluster - dedicated pipeline execution
   - name: pipeline-worker
-    roles: ["pipeline"]
+    roles: ["stream"]
     
     replicaCount: 5
     

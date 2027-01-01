@@ -4,7 +4,7 @@
 clusters:
   - name: all-in-one
     # This cluster handles all three roles
-    roles: ["index", "query", "pipeline"]
+    roles: ["index", "query", "stream"]
 
     # Basic scaling configuration
     replicaCount: 1

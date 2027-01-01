@@ -1,6 +1,6 @@
 # Basic Example
 
-This example shows a minimal deployment of the Log10x retriever to an existing EKS cluster.
+Deploys the Log10x Retriever to an existing EKS cluster with minimal settings.
 
 ## Architecture
 
@@ -24,22 +24,8 @@ terraform init
 terraform apply
 ```
 
-## Application Configuration
+## Customize
 
-All application settings are defined in [`values.yaml`](./values.yaml):
-
-- Cluster roles and replica count
-- Stream execution limits
-- Resource requests and limits
-- Readiness thresholds
-
-## Customization
-
-To customize the deployment, edit `values.yaml` to adjust:
-
-- Number of replicas
-- CPU/memory resources
-- Stream execution limits
-- Health probe settings
+Edit [`values.yaml`](./values.yaml) to change replicas, resources, stream limits and health probes.
 
 See the [retriever-10x chart documentation](https://github.com/log-10x/helm-charts/tree/main/charts/retriever) for all available configuration options.

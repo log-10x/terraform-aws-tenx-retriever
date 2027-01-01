@@ -1,41 +1,8 @@
 # terraform-aws-tenx-retriever
 
-Terraform module that deploys the Log10x retriever application to Kubernetes with complete AWS integration.
+Deploys the Log10x Retriever to your EKS cluster: keep logs in your own S3 and query them on demand.
 
-## Overview
-
-This module provides a complete deployment of the Log10x retriever, including:
-
-- **Infrastructure Provisioning**: Automatically creates SQS queues and S3 buckets using the `terraform-aws-tenx-retriever-infra` module
-- **IRSA Configuration**: Sets up IAM Roles for Service Accounts for secure, credential-free AWS access
-- **Kubernetes Resources**: Creates namespaces and service accounts with proper annotations
-- **Helm Deployment**: Deploys the `retriever-10x` Helm chart with all necessary configuration
-- **CloudWatch Logs**: Optionally creates a log group for query event logging with automatic IAM permissions
-
-## Architecture
-
-```
-Parent Terraform Module
-    │
-    ├─> Kubernetes Provider → This Module
-    ├─> Helm Provider → This Module
-    ├─> OIDC Provider Info → This Module
-    │
-    └─> This Module Creates:
-            │
-            ├─> IAM Role (IRSA)
-            │       │
-            │       └─> IAM Policy (S3 + SQS permissions)
-            │
-            ├─> Kubernetes Namespace
-            │       │
-            │       └─> Service Account (with IRSA annotation)
-            │               │
-            │               └─> Retriever Pods
-            │                       │
-            │                       ├─> S3 Buckets (source + index)
-            │                       └─> SQS Queues (index + query + subquery + stream)
-```
+It creates the SQS queues, the S3 buckets, an IAM role for the pods and the Helm release. A CloudWatch log group for query events is optional.
 
 ## Prerequisites
 
@@ -45,9 +12,9 @@ Parent Terraform Module
    - For EKS: OIDC provider configured (standard for EKS clusters)
 
 2. **Terraform Providers Configured** in your parent module:
-   - AWS provider >= 5.0
-   - Kubernetes provider >= 2.20 (configured to connect to your cluster)
-   - Helm provider >= 2.9 (configured to connect to your cluster)
+   - AWS provider >= 6.3.0
+   - Kubernetes provider >= 3.0 (configured to connect to your cluster)
+   - Helm provider >= 3.0 (configured to connect to your cluster)
 
 3. **Terraform** version 1.0 or higher
 
@@ -78,7 +45,7 @@ provider "kubernetes" {
 }
 
 provider "helm" {
-  kubernetes {
+  kubernetes = {
     host                   = data.aws_eks_cluster.main.endpoint
     cluster_ca_certificate = base64decode(data.aws_eks_cluster.main.certificate_authority[0].data)
     token                  = data.aws_eks_cluster_auth.main.token
@@ -104,7 +71,7 @@ module "tenx_retriever" {
 }
 ```
 
-This will create all infrastructure (SQS queues and S3 buckets) and deploy the retriever to the `default` namespace with default settings.
+This creates the SQS queues and S3 buckets and deploys the Retriever to the `default` namespace.
 
 ### Production Usage with Custom Configuration
 
@@ -148,6 +115,31 @@ module "tenx_retriever" {
     ManagedBy   = "terraform"
   }
 }
+```
+
+## Architecture
+
+```
+Parent Terraform Module
+    │
+    ├─> Kubernetes Provider → This Module
+    ├─> Helm Provider → This Module
+    ├─> OIDC Provider Info → This Module
+    │
+    └─> This Module Creates:
+            │
+            ├─> IAM Role (IRSA)
+            │       │
+            │       └─> IAM Policy (S3 + SQS permissions)
+            │
+            ├─> Kubernetes Namespace
+            │       │
+            │       └─> Service Account (with IRSA annotation)
+            │               │
+            │               └─> Retriever Pods
+            │                       │
+            │                       ├─> S3 Buckets (source + index)
+            │                       └─> SQS Queues (index + query + subquery + stream)
 ```
 
 ## IRSA (IAM Roles for Service Accounts)
@@ -233,22 +225,12 @@ The module creates an IAM role with least-privilege permissions based on actual 
 | Name | Description | Type | Default |
 |------|-------------|------|---------|
 | `helm_release_name` | Helm release name | `string` | `"tenx-retriever"` |
-| `helm_chart_version` | Version of the retriever-10x Helm chart | `string` | `"1.0.12"` |
+| `helm_chart_version` | Version of the retriever-10x Helm chart | `string` | `"1.0.9"` |
 | `helm_values_file` | Path to custom Helm values YAML file | `string` | `""` |
-| `helm_values` | Additional Helm values as a map | `any` | `{}` |
 
 ### Application Configuration
 
-| Name | Description | Type | Default |
-|------|-------------|------|---------|
-| `replica_count` | Number of replicas (when autoscaling disabled) | `number` | `1` |
-| `enable_autoscaling` | Enable horizontal pod autoscaling | `bool` | `false` |
-| `autoscaling_min_replicas` | Minimum replicas for autoscaling | `number` | `1` |
-| `autoscaling_max_replicas` | Maximum replicas for autoscaling | `number` | `5` |
-| `autoscaling_target_cpu_percentage` | Target CPU utilization for autoscaling | `number` | `80` |
-| `max_parallel_requests` | Max parallel pipeline executions per pod | `number` | `10` |
-| `max_queued_requests` | Max queued pipeline requests per pod | `number` | `1000` |
-| `readiness_threshold_percent` | Readiness threshold percentage (0-100) | `number` | `90` |
+Set replicas, autoscaling and request limits per cluster in the file passed as `helm_values_file`. See the [chart settings](https://github.com/log-10x/helm-charts/tree/main/charts/retriever).
 
 ### IAM Configuration
 
@@ -275,12 +257,14 @@ The module creates an IAM role with least-privilege permissions based on actual 
 - `index_results_bucket_name` - Name of the index results S3 bucket
 - `index_write_container` - S3 path for writing index results
 - `query_log_group_name` - Name of the CloudWatch Logs log group for query events (empty if disabled)
-- `query_log_group_arn` - ARN of the CloudWatch Logs log group for query events (empty if disabled). Constructed from name + region + account when the consumer brings their own log group via `create_query_log_group = false`.
+- `query_log_group_arn` - ARN of the query event log group (empty if disabled)
 
 ### Observability Outputs
 
 - `observability_metric_namespace` - CloudWatch namespace where retriever observability metrics are published (empty when metrics are disabled)
-- `observability_metric_names` - Map of canonical metric names. Keys: `stack_overflow`, `scan_complete`, `stream_worker_complete`, `stream_worker_skipped`, `results_writer_complete`, `launch_failed`, `bloom_blobs_scanned`, `bloom_blobs_matched`. Empty values when metrics are disabled.
+- `observability_metric_names` - Map of metric names (empty values when metrics are disabled). Its keys:
+  - `scan_complete`, `stream_worker_complete`, `stream_worker_skipped`, `results_writer_complete`
+  - `launch_failed`, `bloom_blobs_scanned`, `bloom_blobs_matched`, `stack_overflow`
 
 ### IAM Outputs
 
@@ -367,20 +351,18 @@ module "tenx_retriever" {
 
 ### Observability Metrics
 
-When the query log group is configured (`tenx_retriever_query_log_group_name` is set), the module also creates CloudWatch metric filters that translate retriever log lines into queryable metrics — without any engine changes. Toggle the entire block via `enable_observability_metrics` (default `true`).
-
-Metrics published (namespace defaults to `Log10x/Retriever`):
+With a query log group set (`tenx_retriever_query_log_group_name`), the module publishes eight CloudWatch metrics in the `Log10x/Retriever` namespace. Turn them off with `enable_observability_metrics = false`.
 
 | Metric | Source log line | Use |
 |---|---|---|
-| `StackOverflowCount` | `StackOverflowError` | Crash detection — alarm on any occurrence |
 | `ScanCompleteCount` | `scan complete:` | Per-query throughput |
 | `StreamWorkerCompleteCount` | `stream worker complete:` | Successful stream-worker completions |
-| `StreamWorkerSkippedCount` | `stream worker skipped:` | Workers that exceeded `processingTimeLimit` — alarm on a sustained surge |
+| `StreamWorkerSkippedCount` | `stream worker skipped:` | Workers that exceeded `processingTimeLimit`: alarm on a sustained surge |
 | `ResultsWriterCompleteCount` | `results writer complete:` | Result-write throughput |
-| `LaunchFailedCount` | `could not launch pipeline` | Pipeline configuration / override mismatch — alarm on any occurrence |
-| `BloomBlobsScanned` | `scan complete:` (JSON `$.fields.scanned`) | Numerator + denominator for the bloom false-positive ratio |
-| `BloomBlobsMatched` | `scan complete:` (JSON `$.fields.matched`) | Use metric math `(matched / scanned) * 100` to track effective bloom hit rate |
+| `LaunchFailedCount` | `could not launch pipeline` | Pipeline configuration or override mismatch: alarm on any value above 0 |
+| `BloomBlobsScanned` | `scan complete:` (JSON `$.fields.scanned`) | Denominator of the bloom hit rate |
+| `BloomBlobsMatched` | `scan complete:` (JSON `$.fields.matched`) | Bloom hit rate, as `(matched / scanned) * 100` |
+| `StackOverflowCount` | `StackOverflowError` | Alarm on any value above 0 |
 
 Reference the metrics in your own alarms via the module outputs:
 
@@ -399,11 +381,9 @@ resource "aws_cloudwatch_metric_alarm" "retriever_stack_overflow" {
 }
 ```
 
-Alarms and dashboards are intentionally NOT created by this module — they're environment-specific (alarm thresholds, SNS action ARNs, Grafana workspace, etc.).
-
 ### Bring Your Own Log Group
 
-If the CloudWatch log group is managed elsewhere (e.g., a separate observability terraform stack tagged differently), pass `create_query_log_group = false` along with `metric_filter_dependencies` so Terraform sequences the observability metric filters after the log group is created:
+For a log group managed elsewhere, set `create_query_log_group = false`. Pass the log group resource in `metric_filter_dependencies`, so Terraform creates it before the metric filters:
 
 ```hcl
 resource "aws_cloudwatch_log_group" "retriever_query" {
@@ -423,10 +403,6 @@ module "tenx_retriever" {
   metric_filter_dependencies          = [aws_cloudwatch_log_group.retriever_query]
 }
 ```
-
-The module wires IAM and the JVM to use the existing log group. The `query_log_group_arn` output is computed from name + region + account in this case, so downstream IAM policies still resolve correctly.
-
-`metric_filter_dependencies` is needed because the module references the BYO log group only by name (a string), so Terraform can't infer the metric filters should be created after the log group resource. Pass the resource through this variable to wire the ordering explicitly.
 
 ## Troubleshooting
 
@@ -470,7 +446,7 @@ aws eks update-kubeconfig --name <cluster-name>
 kubectl auth can-i create deployments -n <namespace>
 
 # Test Helm chart locally
-helm repo add log-10x https://log-10x.github.io/helm-charts
+helm repo add log10x https://log-10x.github.io/helm-charts
 helm repo update
 helm search repo log10x/retriever-10x --versions
 
@@ -521,69 +497,14 @@ eksctl utils associate-iam-oidc-provider --cluster <cluster-name> --approve
 
 ## Examples
 
-See the [examples/](examples/) directory for complete working examples:
-
-- [Basic](examples/basic/) - Minimal configuration with defaults
-- [Production](examples/production/) - Production-ready configuration with autoscaling
-
-## Requirements
-
-| Name | Version |
-|------|---------|
-| terraform | >= 1.0 |
-| aws | >= 5.0 |
-| kubernetes | >= 2.20 |
-| helm | >= 2.9 |
-
-## Providers
-
-| Name | Version |
-|------|---------|
-| aws | >= 5.0 |
-| kubernetes | >= 2.20 |
-| helm | >= 2.9 |
-
-## Modules
-
-| Name | Source | Version |
-|------|--------|---------|
-| tenx_retriever_infra | log-10x/tenx-retriever-infra/aws | >= 0.9.3 |
-
-## Resources
-
-| Name | Type |
-|------|------|
-| aws_iam_role.tenx_retriever | resource |
-| aws_iam_role_policy.tenx_retriever | resource |
-| kubernetes_namespace.tenx_retriever | resource |
-| kubernetes_service_account.tenx_retriever | resource |
-| helm_release.tenx_retriever | resource |
-| aws_region.current | data source |
-| aws_caller_identity.current | data source |
+- [Basic](examples/basic/): minimal configuration with defaults
+- [Production](examples/production/): separate clusters with autoscaling
 
 ## License
 
 This repository is licensed under the [MIT License](LICENSE).
 
-### Important: Log10x Product License Required
-
-This repository contains deployment tooling for Log10x Retriever. While the Terraform module
-itself is open source, **using Log10x requires a commercial license**.
-
-| Component | License |
-|-----------|---------|
-| This repository (Terraform module) | MIT (open source) |
-| Log10x engine and runtime | Commercial license required |
-
-**What this means:**
-- You can freely use, modify, and distribute this Terraform module
-- The Log10x software that this module deploys requires a paid subscription
-- A valid Log10x API key is required to run the deployed software
-
-**Get Started:**
-- [Log10x Pricing](https://log10x.com/pricing)
-- [Documentation](https://doc.log10x.com)
-- [Contact Sales](mailto:sales@log10x.com)
+The Log10x engine is free on up to 10 nodes with no licence token, and priced per node above that. See [pricing](https://www.log10x.com/pricing).
 
 ## Support
 

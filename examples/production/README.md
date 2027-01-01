@@ -1,12 +1,12 @@
 # Production Example
 
-This example demonstrates a production-ready deployment with:
+Deploys the Log10x Retriever to an existing EKS cluster with:
 
-- **Separate clusters** for index, query, and stream roles
-- **Horizontal pod autoscaling** based on CPU utilization
-- **Resource limits** optimized for each workload type
-- **High availability** configuration with pod anti-affinity
-- **Existing S3 buckets** (not created by Terraform)
+- Separate clusters for the index, query and stream roles
+- Horizontal pod autoscaling on CPU use
+- Resource limits set for each workload
+- Pod anti-affinity for high availability
+- Your existing S3 buckets
 
 ## Architecture
 
@@ -53,21 +53,24 @@ terraform init
 terraform apply
 ```
 
-## Application Configuration
+## Customize
 
-All application settings are defined in [`values.yaml`](./values.yaml):
+All application settings are in [`values.yaml`](./values.yaml).
 
-- Cluster roles and scaling policies
-- Resource requests and limits per cluster
-- Stream execution limits
-- Autoscaling thresholds
-- Pod anti-affinity rules
+### Configuration from Git
 
-## Customization
+Add these keys to `values.yaml` to fetch pipeline configuration and compiled symbols from Git repositories:
 
-### GitHub Integration
-
-Uncomment the `github` section in `values.yaml` to enable fetching pipeline configuration and compiled symbols from GitHub repositories.
+```yaml
+config:
+  git:
+    enabled: true
+    url: "https://github.com/your-org/tenx-config.git"
+symbols:
+  git:
+    enabled: true
+    url: "https://github.com/your-org/tenx-symbols.git"
+```
 
 ### Node Affinity
 
