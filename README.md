@@ -161,33 +161,33 @@ This module sets up IRSA, which provides secure, credential-free AWS access to K
 
 ### IAM Permissions
 
-The module creates an IAM role with least-privilege permissions based on actual application requirements:
+The module creates an IAM role with these permissions:
 
 **S3 Input Bucket (Read-Only)**:
-- `s3:GetObject`
-- `s3:GetObjectTagging`
-- `s3:GetObjectAcl`
+- `s3:GetObject` - Read source log files
+- `s3:GetObjectTagging` - Read object tags
+- `s3:GetObjectAcl` - Read object ACLs
 
 **S3 Index Bucket (Full Access)**:
-- `s3:ListBucket`
-- `s3:GetObject`
-- `s3:GetObjectTagging`
-- `s3:GetObjectAcl`
-- `s3:PutObject`
-- `s3:PutObjectTagging`
-- `s3:PutObjectAcl`
-- `s3:DeleteObject`
+- `s3:ListBucket` - List index files
+- `s3:GetObject` - Read existing index files
+- `s3:GetObjectTagging` - Read object tags
+- `s3:GetObjectAcl` - Read object ACLs
+- `s3:PutObject` - Write new index files
+- `s3:PutObjectTagging` - Write object tags
+- `s3:PutObjectAcl` - Write object ACLs
+- `s3:DeleteObject` - Remove obsolete index files
 
 **SQS Queues (All Four Queues)**:
-- `sqs:ReceiveMessage`
-- `sqs:DeleteMessage`
-- `sqs:SendMessage`
-- `sqs:GetQueueAttributes`
+- `sqs:ReceiveMessage` - Poll for messages
+- `sqs:DeleteMessage` - Remove processed messages
+- `sqs:SendMessage` - Send messages (for pipeline invocation)
+- `sqs:GetQueueAttributes` - Get queue metadata
 
 **CloudWatch Logs (Conditional - only when `tenx_retriever_query_log_group_name` is set)**:
-- `logs:CreateLogStream`
-- `logs:PutLogEvents`
-- `logs:DescribeLogStreams`
+- `logs:CreateLogStream` - Create log streams for each query/worker
+- `logs:PutLogEvents` - Write query progress and diagnostic events
+- `logs:DescribeLogStreams` - List existing log streams
 
 ## Input Variables
 
